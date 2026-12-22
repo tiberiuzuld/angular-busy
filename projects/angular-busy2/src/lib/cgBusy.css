@@ -1,4 +1,4 @@
-.cg-busy, .cg-busy .cg-busy-template, .cg-busy .cg-busy-backdrop {
+.cg-busy, .cg-busy .cg-busy-backdrop {
   position: absolute;
   top: 0;
   left: 0;
@@ -13,45 +13,42 @@
   text-align: center;
 }
 
-.cg-busy-animation.ng-hide-add,
-.cg-busy-animation.ng-hide-remove {
-  transition: all .3s ease;
-  display: block !important;
+.cg-busy-animation {
+  transition: opacity .3s ease, display .3s allow-discrete;
 }
 
-.cg-busy-animation.ng-hide-remove {
+.cg-busy-animation[hidden] {
   opacity: 0;
-  transform: translate(0px, -40px);
+  pointer-events: none;
 }
 
-.cg-busy-animation.ng-hide-remove.ng-hide-remove-active {
-  opacity: 1;
-  transform: translate(0px, 0px);
+@starting-style {
+  .cg-busy-animation:not([hidden]) {
+    opacity: 0;
+  }
 }
 
-.cg-busy-animation.ng-hide-add {
-  opacity: 1;
-  transform: translate(0px, 0px);
+@media (prefers-reduced-motion: reduce) {
+  .cg-busy-animation {
+    transition: none;
+  }
 }
 
-.cg-busy-animation.ng-hide-add.ng-hide-add-active {
-  opacity: 0;
-  transform: translate(0px, -40px);
+/* Visually hidden, but available to screen readers. */
+.cg-busy-status {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .cg-busy-backdrop {
   background-color: white;
   opacity: .7;
-}
-
-.cg-busy-backdrop-animation.ng-hide-add,
-.cg-busy-backdrop-animation.ng-hide-remove {
-  transition: opacity .3s ease;
-  display: block !important;
-}
-
-.cg-busy-backdrop-animation.ng-hide {
-  opacity: 0;
 }
 
 /* All styles below are for the default template. */

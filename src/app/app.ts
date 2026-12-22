@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, Signal, signal } from '@angular/core';
+import { afterNextRender, Component, inject, Injector, Signal, signal } from '@angular/core';
 import { form, FormField, FormRoot, min, required } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { MatCheckbox } from '@angular/material/checkbox';
@@ -9,7 +9,7 @@ import { MatOption, MatSelect } from '@angular/material/select';
 import { CgBusyDirective } from 'angular-busy2';
 import { firstValueFrom, Observable, Subscription } from 'rxjs';
 
-type PromiseTypeValue = (() => Promise<any> | Subscription | Observable<any> | Signal<any>) | number | boolean;
+type PromiseTypeValue = (() => Promise<unknown> | Subscription | Observable<unknown> | Signal<unknown>) | number | boolean;
 interface PromiseType {
   id: number;
   label: string;
@@ -86,25 +86,27 @@ export class App {
       }
     }
   );
-  promise: Promise<any> | Subscription | Observable<any> | Signal<any> | number | boolean = false;
+  promise: Promise<unknown> | Subscription | Observable<unknown> | Signal<unknown> | number | boolean = false;
 
   private http = inject(HttpClient);
+  private injector = inject(Injector);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  getHttp(): Promise<any> {
+  getHttp(): Promise<unknown> {
     return firstValueFrom(this.http.get('https://httpbin.org/delay/3'));
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  getHttpObserver(): Observable<any> {
-    return this.http.get('https://httpbin.org/delay/3');
+  getHttpObserver(): Observable<unknown> {
+    const request = this.http.get('https://httpbin.org/delay/3');
+    // cgBusy never subscribes, it only sees subscriptions made after it received the Observable.
+    afterNextRender(() => request.subscribe({ error: () => undefined }), { injector: this.injector });
+    return request;
   }
 
   getHttpSubscription(): Subscription {
-    return this.http.get('https://httpbin.org/delay/3').subscribe(() => {});
+    return this.http.get('https://httpbin.org/delay/3').subscribe();
   }
 
-  getSignal(): Signal<any> {
+  getSignal(): Signal<unknown> {
     const s = signal<boolean>(true);
     setTimeout(() => {
       s.set(false);
@@ -112,7 +114,7 @@ export class App {
     return s;
   }
 
-  getSignalDelay(): Signal<any> {
+  getSignalDelay(): Signal<unknown> {
     const s = signal<boolean>(false);
     setTimeout(() => {
       s.set(true);

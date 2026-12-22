@@ -29,6 +29,7 @@
   "sideEffects": false,
   "peerDependencies": {
     "@angular/common": "^22.0.0",
-    "@angular/core": "^22.0.0"
+    "@angular/core": "^22.0.0",
+    "rxjs": "^7.4.0"
   }
 }

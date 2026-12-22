@@ -49,6 +49,15 @@ or this:
 
 * `promise` - Required. The Signal/promise/Observables (or array of Signal/promises/Observables) that will cause the busy indicator to
   show. Also supports boolean and numbers (truthy values will show loading...)
+  * A Signal shows the indicator every time its value is truthy.
+  * A Promise shows the indicator until it resolves or rejects. Handle its errors in your application, browsers don't report a
+    rejected Promise as unhandled once it is passed to the directive.
+  * An Observable is never subscribed to by the directive. It listens in on the subscriptions your application makes, directly, with
+    the `async` pipe or through `.pipe(...)`, and shows the indicator until they complete, fail or are unsubscribed.
+    To do so it replaces `subscribe` on that Observable instance while it is bound.
+    Subscriptions made before the directive received the Observable are not seen, e.g. `this.busy = request; request.subscribe()`
+    in the same click handler, or an `async` pipe placed before `[cgBusy]` in the template. Pass the Subscription instead:
+    `this.busy = request.subscribe()`.
 * `message` - Optional. Defaults to 'Please Wait...'. The message to show in the indicator. This value may be updated
   while the promise is active. The indicator will reflect the updated values as they're changed.
 * `backdrop` - Optional. Boolean, default is true. If true a faded backdrop will be shown behind the progress indicator.
@@ -57,9 +66,15 @@ or this:
 * `delay` - Optional. The amount of time to wait until showing the indicator. Defaults to 0. Specified in milliseconds.
 * `minDuration` - Optional. The amount of time to keep the indicator showing even if the promise was resolved quicker.
   Defaults to 0. Specified in milliseconds.
+  * With a Signal, `delay` and `minDuration` apply every time the value turns truthy.
 * `wrapperClass` - Optional. The name(s) of the CSS classes to be applied to the wrapper element of the busy
   sign/animation. Defaults to `undefined`. Typically only useful if you wish to apply different positioning to the
   animation.
+
+## Accessibility
+
+While busy, the element with `[cgBusy]` gets `aria-busy="true"` and the `message` is announced to screen readers.
+The indicator fades in and out, unless the user prefers reduced motion.
 
 ## Overriding Defaults options via BUSY_OPTIONS
 For every omitted option in the supplied `CgBusyOptions` the libraries default value will be used.
@@ -110,5 +125,13 @@ class App {
 ```
 
 Only the values you'd like overridden need to be specified.
+
+## Development
+
+```bash
+npm test                         # unit tests
+npx playwright install chromium  # once, downloads the browser for the e2e tests
+npm run e2e                      # builds the library and runs the e2e tests against the demo
+```
 
 > Fork from original angular-busy (cgBusy) https://github.com/cgross/angular-busy  

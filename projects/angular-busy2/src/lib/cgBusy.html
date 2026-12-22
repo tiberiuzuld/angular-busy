@@ -1,14 +1,12 @@
 <div class="cg-busy cg-busy-animation {{ options().wrapperClass }}" [hidden]="!tracker().active()">
   <div class="cg-busy-backdrop cg-busy-backdrop-animation" [hidden]="!options().backdrop"></div>
-  <ng-container
-    class="cg-busy-template"
-    [ngTemplateOutlet]="options().templateRef ? options().templateRef : defaultTemplate"
-    [ngTemplateOutletContext]="{ options: options() }"
-  ></ng-container>
+  <ng-container [ngTemplateOutlet]="options().templateRef || defaultTemplate" [ngTemplateOutletContext]="{ options: options() }"></ng-container>
 </div>
+<!-- Always rendered, screen readers only announce changes inside a live region they already know. -->
+<div class="cg-busy-status" role="status" [innerHtml]="tracker().active() ? options().message : ''"></div>
 <ng-template #defaultTemplate>
   <div class="cg-busy-default-sign">
-    <div class="cg-busy-default-spinner">
+    <div class="cg-busy-default-spinner" aria-hidden="true">
       <div class="bar1"></div>
       <div class="bar2"></div>
       <div class="bar3"></div>

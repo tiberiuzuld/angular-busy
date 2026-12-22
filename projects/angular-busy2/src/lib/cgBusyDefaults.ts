@@ -1,6 +1,6 @@
 import { inject, Injectable, InjectionToken, TemplateRef } from '@angular/core';
 
-export type CgBusyOptions = {
+export interface CgBusyOptions {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   templateRef?: TemplateRef<any> | undefined | null;
   message?: string;
@@ -8,7 +8,7 @@ export type CgBusyOptions = {
   backdrop?: boolean;
   delay?: number;
   minDuration?: number;
-};
+}
 
 export const BUSY_OPTIONS = new InjectionToken<CgBusyOptions>('BUSY_OPTIONS');
 
@@ -23,15 +23,12 @@ export class CgBusyDefaults implements CgBusyOptions {
   templateRef?: TemplateRef<any> | undefined | null;
 
   constructor() {
-    let busyOptions = inject<CgBusyOptions>(BUSY_OPTIONS, { optional: true });
-    if (!busyOptions) {
-      busyOptions = {};
-    }
-
-    this.delay = busyOptions.delay || 0;
-    this.minDuration = busyOptions.minDuration || 0;
-    this.backdrop = busyOptions.backdrop !== undefined ? busyOptions.backdrop : true;
-    this.message = busyOptions.message || 'Please Wait...';
-    this.wrapperClass = busyOptions.wrapperClass || '';
+    const options = inject(BUSY_OPTIONS, { optional: true });
+    this.delay = options?.delay ?? 0;
+    this.minDuration = options?.minDuration ?? 0;
+    this.backdrop = options?.backdrop ?? true;
+    this.message = options?.message || 'Please Wait...';
+    this.wrapperClass = options?.wrapperClass ?? '';
+    this.templateRef = options?.templateRef;
   }
 }
