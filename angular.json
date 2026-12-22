@@ -84,20 +84,21 @@
     "angular-busy2": {
       "projectType": "library",
       "root": "projects/angular-busy2",
-      "sourceRoot": "projects/angular-busy2/src",
+      "sourceRoot": "projects/angular-busy2",
       "prefix": "lib",
       "architect": {
         "build": {
-          "builder": "@angular/build:ng-packagr",
+          "builder": "@angular/build:library",
           "options": {
-            "project": "projects/angular-busy2/ng-package.json"
+            "tsConfig": "projects/angular-busy2/tsconfig.lib.json",
+            "outputPath": "dist/angular-busy2"
           },
           "configurations": {
             "production": {
               "tsConfig": "projects/angular-busy2/tsconfig.lib.prod.json"
             },
             "development": {
-              "tsConfig": "projects/angular-busy2/tsconfig.lib.json"
+              "compilationMode": "full"
             }
           },
           "defaultConfiguration": "production"

@@ -11,7 +11,7 @@ export default defineConfig(
         'error',
         {
           type: 'attribute',
-          prefix: 'gridster',
+          prefix: 'cg',
           style: 'camelCase'
         }
       ],
@@ -19,7 +19,7 @@ export default defineConfig(
         'error',
         {
           type: 'element',
-          prefix: 'gridster',
+          prefix: 'cg',
           style: 'kebab-case'
         }
       ]

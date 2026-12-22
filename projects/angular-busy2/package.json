@@ -2,6 +2,9 @@
   "name": "angular-busy2",
   "version": "24.0.2",
   "license": "MIT",
+  "exports": {
+    ".": "./src/public_api.ts"
+  },
   "homepage": "https://tiberiuzuld.github.io/angular-busy/",
   "bugs": {
     "url": "https://github.com/tiberiuzuld/angular-busy/issues"
@@ -27,8 +30,5 @@
   "peerDependencies": {
     "@angular/common": "^22.0.0",
     "@angular/core": "^22.0.0"
-  },
-  "dependencies": {
-    "tslib": "^2.4.0"
   }
 }
