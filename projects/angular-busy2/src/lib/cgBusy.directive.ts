@@ -30,8 +30,7 @@ type CgBusyInput = boolean | number | CgBusyTrackable | CgBusyTrackable[];
 
 @Directive({
   selector: '[cgBusy]',
-  exportAs: 'cgBusy',
-  host: { '[attr.aria-busy]': 'tracker.active() || null' }
+  exportAs: 'cgBusy'
 })
 export class CgBusyDirective implements OnChanges, OnInit, OnDestroy {
   cgBusy = input.required<CgBusyInput, CgBusyInput>({
@@ -52,11 +51,24 @@ export class CgBusyDirective implements OnChanges, OnInit, OnDestroy {
   private viewContainer = inject(ViewContainerRef);
   private defaultOptions = inject(CgBusyDefaults);
   private renderer = inject(Renderer2);
-  private el = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** A comment when the directive is on an `ng-container`. */
+  private el = inject<ElementRef<Element | Comment>>(ElementRef);
 
   constructor() {
     this.componentRef = this.viewContainer.createComponent(CgBusy, {
       bindings: [inputBinding('tracker', () => this.tracker), inputBinding('options', this.$options)]
+    });
+    effect(() => {
+      const active = this.tracker.active();
+      const element = this.el.nativeElement;
+      // Not a host binding, those throw on an ng-container.
+      if (element.nodeType === 1) {
+        if (active) {
+          this.renderer.setAttribute(element, 'aria-busy', 'true');
+        } else {
+          this.renderer.removeAttribute(element, 'aria-busy');
+        }
+      }
     });
     effect(onCleanup => {
       // The parent may have changed its position since init, or be missing until projected content gets rendered.

@@ -9,6 +9,8 @@ interface ListenedObservable {
   /** The `subscribe` put on the observable, `null` when the original is in place. */
   replacement: Observable<unknown>['subscribe'] | null;
   restore: () => void;
+  /** Frozen, it can't be listened to. */
+  frozen: boolean;
 }
 
 const listened = new WeakMap<Observable<unknown>, ListenedObservable>();
@@ -21,13 +23,14 @@ const listened = new WeakMap<Observable<unknown>, ListenedObservable>();
 export function listenToSubscriptions(source: Observable<unknown>, listener: Listener): { pending: boolean; stop: () => void } {
   let state = listened.get(source);
   if (!state) {
-    state = { open: 0, listeners: new Set(), replacement: null, restore: () => undefined };
+    state = { open: 0, listeners: new Set(), replacement: null, restore: () => undefined, frozen: false };
     listened.set(source, state);
   }
   const current = state;
   current.listeners.add(listener);
-  if (!current.replacement) {
-    replaceSubscribe(source, current);
+  if (!current.replacement && !current.frozen && !replaceSubscribe(source, current)) {
+    current.frozen = true;
+    console.warn('cgBusy cannot listen to the subscriptions of a frozen Observable, pass the Subscription instead.');
   }
   return {
     pending: current.open > 0,
@@ -42,7 +45,8 @@ export function listenToSubscriptions(source: Observable<unknown>, listener: Lis
   };
 }
 
-function replaceSubscribe(source: Observable<unknown>, state: ListenedObservable): void {
+/** Fails when the observable is frozen, or its own `subscribe` can't be changed. */
+function replaceSubscribe(source: Observable<unknown>, state: ListenedObservable): boolean {
   const own = Object.getOwnPropertyDescriptor(source, 'subscribe');
   const original = source.subscribe;
   const notify = (pending: boolean) => state.listeners.forEach(listener => listener(pending));
@@ -60,7 +64,7 @@ function replaceSubscribe(source: Observable<unknown>, state: ListenedObservable
     });
   };
 
-  state.replacement = function (this: Observable<unknown>, ...args: unknown[]): Subscription {
+  const replacement = function (this: Observable<unknown>, ...args: unknown[]): Subscription {
     const subscription: Subscription = Reflect.apply(original, this, args);
     if (!subscription.closed) {
       opened();
@@ -68,6 +72,12 @@ function replaceSubscribe(source: Observable<unknown>, state: ListenedObservable
     }
     return subscription;
   };
+  try {
+    Object.defineProperty(source, 'subscribe', { value: replacement, configurable: true, writable: true, enumerable: false });
+  } catch {
+    return false;
+  }
+  state.replacement = replacement;
   state.restore = () => {
     if (own) {
       Object.defineProperty(source, 'subscribe', own);
@@ -75,5 +85,5 @@ function replaceSubscribe(source: Observable<unknown>, state: ListenedObservable
       Reflect.deleteProperty(source, 'subscribe');
     }
   };
-  Object.defineProperty(source, 'subscribe', { value: state.replacement, configurable: true, writable: true, enumerable: false });
+  return true;
 }

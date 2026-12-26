@@ -102,6 +102,15 @@ class AsyncBindingHost {
   request!: Observable<unknown>;
 }
 
+@Component({
+  selector: 'cg-container-host',
+  imports: [CgBusyDirective],
+  template: `<section><ng-container [cgBusy]="busy()"></ng-container></section>`
+})
+class ContainerHost {
+  busy = signal(false);
+}
+
 function isBusy(fixture: ComponentFixture<unknown>): boolean {
   const overlay = fixture.nativeElement.querySelector('.cg-busy') as HTMLElement | null;
   return !!overlay && !overlay.hidden;
@@ -467,6 +476,21 @@ describe('CgBusyDirective', () => {
       expect(isBusy(fixture)).toBe(false);
     });
 
+    it('ignores an observable it cannot listen to, with a warning', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const frozen = Object.freeze(request);
+      try {
+        await setup(frozen);
+        frozen.subscribe();
+        await advance(fixture);
+        expect(isBusy(fixture)).toBe(false);
+        expect(warn).toHaveBeenCalledOnce();
+      } finally {
+        warn.mockRestore();
+      }
+      expect(requests).toBe(1);
+    });
+
     it('is shared by several directives', async () => {
       await setup(request);
       const other = TestBed.createComponent(Host);
@@ -790,6 +814,19 @@ describe('CgBusyDirective', () => {
       await advance(fixture);
       expect(element().hasAttribute('aria-busy')).toBe(false);
     });
+  });
+
+  it('works on an ng-container', async () => {
+    const container = TestBed.createComponent(ContainerHost);
+    await advance(container);
+    expect(isBusy(container)).toBe(false);
+    container.componentInstance.busy.set(true);
+    await advance(container);
+    expect(isBusy(container)).toBe(true);
+    expect(container.nativeElement.querySelector('section').style.position).toBe('relative');
+    container.componentInstance.busy.set(false);
+    await advance(container);
+    expect(isBusy(container)).toBe(false);
   });
 
   describe('placement', () => {
