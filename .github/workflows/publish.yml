@@ -11,18 +11,7 @@ permissions:
 jobs:
   # A tag publishes right away: the same checks as on master have to pass first.
   test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm test -- --watch=false
-      - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
+    uses: ./.github/workflows/test.yml
 
   publish:
     needs: test
@@ -38,9 +27,9 @@ jobs:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
 
-      # Ensure npm 11.5.1 or later is installed
+      # Trusted publishing needs npm 11.5.1 or later; a major version, not whatever is latest that day.
       - name: Update npm
-        run: npm install -g npm@latest
+        run: npm install -g npm@11
       - run: npm ci
       - run: npm run build-npm
       - name: Publish package

@@ -4,9 +4,10 @@
   "license": "MIT",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
+    "start": "npm run build-npm && ng serve",
     "build": "ng build",
     "test": "ng test",
+    "test:zone": "ng test angular-busy2 -c zone --watch=false",
     "e2e": "playwright test",
     "lint": "ng lint",
     "build-demo": "ng build",
@@ -52,6 +53,7 @@
     "@angular/build": "22.3.2",
     "@angular/cli": "22.3.2",
     "@angular/compiler-cli": "22.3.4",
+    "@angular/platform-server": "22.3.4",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
@@ -62,6 +64,7 @@
     "prettier": "3.10.3",
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "zone.js": "0.16.4"
   }
 }

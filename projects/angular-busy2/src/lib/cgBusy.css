@@ -13,6 +13,12 @@
   text-align: center;
 }
 
+/*
+ * Firefox can't transition display, it hides the indicator without fading out.
+ * TODO next major: hide it with visibility instead, every browser can fade that out. Breaking for custom templates and
+ * wrapperClass, it stays rendered while hidden: one-shot animations no longer restart, the display of a wrapperClass
+ * has to be kept, content larger than a small parent needs overflow: hidden and animations have to be paused.
+ */
 .cg-busy-animation {
   transition: opacity .3s ease, display .3s allow-discrete;
 }

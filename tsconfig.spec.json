@@ -6,7 +6,11 @@
     "outDir": "./out-tsc/spec",
     "types": [
       "vitest/globals"
-    ]
+    ],
+    // The sources, a build of the library in dist could be out of date.
+    "paths": {
+      "angular-busy2": ["./projects/angular-busy2/src/public_api.ts"]
+    }
   },
   "include": [
     "src/**/*.d.ts",

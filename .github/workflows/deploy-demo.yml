@@ -1,24 +1,16 @@
 name: Node CI
 
-on: [push]
+on:
+  push:
+    # Not on tags, those are tested by the publish workflow.
+    branches: ['**']
 
 permissions:
   contents: read
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm test -- --watch=false
-      - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
+    uses: ./.github/workflows/test.yml
 
   deploy:
     if: github.ref == 'refs/heads/master'
@@ -29,11 +21,9 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
-          registry-url: 'https://registry.npmjs.org'
-      - name: npm install, build, and deploy
-        run: |
-          npm ci
-          npm run deploy
+      - run: npm ci
+      # The token only for the deploy, not for the install scripts of the dependencies.
+      - run: npm run deploy
         env:
           CI: true
           GH_TOKEN: ${{ secrets.GH_TOKEN }}

@@ -10,7 +10,7 @@
     "declaration": true,
     "sourceMap": true,
     "experimentalDecorators": true,
-    "importHelpers": true,
+    "importHelpers": false,
     "types": []
   },
   "include": ["**/*.ts"],

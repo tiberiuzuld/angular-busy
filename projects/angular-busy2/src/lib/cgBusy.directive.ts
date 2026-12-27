@@ -82,8 +82,11 @@ export class CgBusyDirective implements OnChanges, OnInit, OnDestroy {
   /** Not an effect, those run after an async pipe in the content of the element already subscribed. */
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['cgBusy']) {
-      this.tracker.track(this.toTrackables(this.cgBusy()));
-      this.stopListeningEarly();
+      try {
+        this.tracker.track(this.toTrackables(this.cgBusy()));
+      } finally {
+        this.stopListeningEarly();
+      }
     }
   }
 

@@ -55,9 +55,15 @@ or this:
   * An Observable is never subscribed to by the directive. It listens in on the subscriptions your application makes, directly, with
     the `async` pipe or through `.pipe(...)`, and shows the indicator until they complete, fail or are unsubscribed.
     To do so it replaces `subscribe` on that Observable instance while it is bound.
-    Subscriptions made before the directive received the Observable are not seen, e.g. `this.busy = request; request.subscribe()`
-    in the same click handler, or an `async` pipe placed before `[cgBusy]` in the template. Pass the Subscription instead:
-    `this.busy = request.subscribe()`.
+    Subscriptions made before the directive received the Observable are not seen. Pass the Subscription instead,
+    `this.busy = request.subscribe()`, when the Observable is subscribed:
+    * in the code that hands it to the directive, e.g. `this.busy = request; request.subscribe()` in a click handler,
+      a constructor or `ngOnInit`;
+    * by `toSignal(request)`, which subscribes right away;
+    * by an `async` pipe before `[cgBusy]` in the template, or around it: `@if (request | async)` subscribes before the
+      element with `[cgBusy]` exists.
+
+    A frozen Observable (`Object.freeze`) can't be listened to: it is ignored, with a warning in the console.
 * `message` - Optional. Defaults to 'Please Wait...'. The message to show in the indicator. This value may be updated
   while the promise is active. The indicator will reflect the updated values as they're changed.
 * `backdrop` - Optional. Boolean, default is true. If true a faded backdrop will be shown behind the progress indicator.
@@ -68,13 +74,20 @@ or this:
   Defaults to 0. Specified in milliseconds.
   * With a Signal, `delay` and `minDuration` apply every time the value turns truthy.
 * `wrapperClass` - Optional. The name(s) of the CSS classes to be applied to the wrapper element of the busy
-  sign/animation. Defaults to `undefined`. Typically only useful if you wish to apply different positioning to the
+  sign/animation. Defaults to `''`. Typically only useful if you wish to apply different positioning to the
   animation.
 
 ## Accessibility
 
-While busy, the element with `[cgBusy]` gets `aria-busy="true"` and the `message` is announced to screen readers.
-The indicator fades in and out, unless the user prefers reduced motion.
+* While busy, the element with `[cgBusy]` gets `aria-busy="true"`; an `ng-container` has no element to carry it.
+* The `message` is announced to screen readers, as plain text, by a live region (`role="status"`) next to the element.
+  The copy of the message in the default template is hidden from screen readers so it is not read twice, unless the message
+  has links or buttons.
+  With your own `templateRef`, the `message` is still announced: hide a copy of it in your template with `aria-hidden="true"`,
+  and don't add another live region.
+* The indicator fades in and out, unless the user prefers reduced motion. Firefox doesn't fade it out yet, nor any browser with
+  CSS that forces `[hidden] { display: none !important }`, as Bootstrap and Tailwind do. While hidden, it has the `hidden`
+  attribute: it can't be seen, clicked or focused, unless a `wrapperClass` sets `display`, which keeps it rendered.
 
 ## Overriding Defaults options via BUSY_OPTIONS
 For every omitted option in the supplied `CgBusyOptions` the libraries default value will be used.
@@ -96,30 +109,34 @@ export const appConfig: ApplicationConfig = {
 
 ## Overriding Defaults via service
 
-The default values for `message`, `backdrop`, `templateRef`, `delay`, and `minDuration` may all be overridden by
-overriding the `CgBusyDefaults`, like so:
+The default values for `message`, `backdrop`, `templateRef`, `delay`, `minDuration` and `wrapperClass` may also be
+changed on the `CgBusyDefaults` service. A `[cgBusy]` reads them when it is first rendered, and again when its
+`[cgBusyConfig]` changes: change them before, for example in the constructor of your root component.
 
 ```typescript
+import { afterNextRender, Component, inject, TemplateRef, viewChild } from '@angular/core';
 import { CgBusyDefaults } from 'angular-busy2';
 
-class App {
-  private customTemplateTpl: TemplateRef<any> = viewChild.required('customTemplate');
+@Component({
+  /* ... */
+})
+export class App {
+  private busyDefaults = inject(CgBusyDefaults);
+  private customTemplate = viewChild.required<TemplateRef<unknown>>('customTemplate');
 
-  constructor(private busyDefaults: CgBusyDefaults) {
-    this.busyDefaults.delay = 5000;
-  }
-
-  ngOnInit() {
-    this.busyDefaults.templateRef = this.customTemplateTpl();
+  constructor() {
+    this.busyDefaults.delay = 500;
+    // A template exists once the view is rendered: it is used by every [cgBusy] created after that, e.g. on other routes.
+    // To use it in the same view, pass it with [cgBusyConfig]="{ templateRef: customTemplate }" instead.
+    afterNextRender(() => (this.busyDefaults.templateRef = this.customTemplate()));
   }
 }
 ```
 
 ```html
-
 <ng-template #customTemplate let-options="options">
   <div class="custom-template">
-    <div class="custom-message" [innerHtml]="options.message"></div>
+    <div class="custom-message" [innerHtml]="options.message" aria-hidden="true"></div>
   </div>
 </ng-template>
 ```
@@ -129,9 +146,13 @@ Only the values you'd like overridden need to be specified.
 ## Development
 
 ```bash
-npm test                         # unit tests
-npx playwright install chromium  # once, downloads the browser for the e2e tests
-npm run e2e                      # builds the library and runs the e2e tests against the demo
+npm start                                # builds the library and serves the demo
+npm test                                 # unit tests
+npm run test:zone                        # unit tests of an application with zone.js
+npx playwright install chromium firefox  # once, downloads the browsers for the e2e tests
+npm run e2e                              # builds the library and runs the e2e tests against the demo
 ```
+
+The demo uses the library from `dist`, built by `npm start` and `npm run e2e`. Its unit tests use the sources.
 
 > Fork from original angular-busy (cgBusy) https://github.com/cgross/angular-busy  

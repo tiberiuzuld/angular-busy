@@ -111,9 +111,20 @@ class ContainerHost {
   busy = signal(false);
 }
 
+@Component({
+  selector: 'cg-styled-host',
+  imports: [CgBusyDirective],
+  styles: 'section { position: absolute; }',
+  template: `<section><div [cgBusy]="true"></div></section>`
+})
+class StyledHost {}
+
 function isBusy(fixture: ComponentFixture<unknown>): boolean {
   const overlay = fixture.nativeElement.querySelector('.cg-busy') as HTMLElement | null;
-  return !!overlay && !overlay.hidden;
+  if (!overlay) {
+    throw new Error('The overlay was not rendered');
+  }
+  return !overlay.hidden;
 }
 
 /** Advances fake time and flushes everything Angular scheduled in between. */
@@ -150,6 +161,7 @@ describe('CgBusyDirective', () => {
   });
 
   afterEach(() => {
+    vi.clearAllTimers();
     vi.useRealTimers();
   });
 
@@ -172,6 +184,22 @@ describe('CgBusyDirective', () => {
       host.busy.set(true);
       await advance(fixture);
       expect(isBusy(fixture)).toBe(true);
+    });
+
+    it.each([null, undefined])('is idle for %s, also in an array', async value => {
+      await setup(value as unknown as boolean);
+      expect(isBusy(fixture)).toBe(false);
+      host.busy.set([value as unknown as Promise<unknown>, deferred().promise]);
+      await advance(fixture);
+      expect(isBusy(fixture)).toBe(true);
+    });
+
+    it('throws for anything else, and stops listening to the observables next to it', async () => {
+      const request = new Subject<number>().asObservable();
+      fixture = TestBed.createComponent(Host);
+      fixture.componentInstance.busy.set([request, 'loading' as unknown as Promise<unknown>]);
+      expect(() => fixture.detectChanges()).toThrow('cgBusy expects a Promise');
+      expect(Object.hasOwn(request, 'subscribe')).toBe(false);
     });
 
     it('does not flash after being switched off during the delay', async () => {
@@ -300,6 +328,16 @@ describe('CgBusyDirective', () => {
       source.complete();
       await advance(fixture);
       expect(isBusy(fixture)).toBe(false);
+    });
+
+    it('ignores a replaced subscription', async () => {
+      const source = new Subject<number>();
+      await setup(source.subscribe());
+      host.busy.set(deferred().promise);
+      await advance(fixture);
+      source.complete();
+      await advance(fixture);
+      expect(isBusy(fixture)).toBe(true);
     });
 
     it('does not show an already closed subscription', async () => {
@@ -488,6 +526,21 @@ describe('CgBusyDirective', () => {
       } finally {
         warn.mockRestore();
       }
+      expect(requests).toBe(1);
+    });
+
+    it('waits for every observable of an array', async () => {
+      const otherSource = new Subject<number>();
+      const other = otherSource.asObservable();
+      await setup([request, other]);
+      request.subscribe();
+      other.subscribe();
+      source.complete();
+      await advance(fixture);
+      expect(isBusy(fixture)).toBe(true);
+      otherSource.complete();
+      await advance(fixture);
+      expect(isBusy(fixture)).toBe(false);
       expect(requests).toBe(1);
     });
 
@@ -776,6 +829,20 @@ describe('CgBusyDirective', () => {
       expect(fixture.nativeElement.querySelector('.cg-busy-default-text').textContent).toBe('Custom');
     });
 
+    it('renders a template set as default', async () => {
+      const template = TestBed.createComponent(TemplateHost);
+      TestBed.inject(CgBusyDefaults).templateRef = template.componentInstance.custom();
+      await setup(true, { message: 'Default template' });
+      expect(fixture.nativeElement.querySelector('.custom').textContent).toBe('Default template');
+    });
+
+    it('keeps the timings of the current busy period when they change', async () => {
+      await setup(deferred().promise, { delay: 100, minDuration: 300 });
+      host.config.set({ delay: 1000, minDuration: 0 });
+      await advance(fixture, 150);
+      expect(isBusy(fixture)).toBe(true);
+    });
+
     it('reads the template from BUSY_OPTIONS', async () => {
       const template = TestBed.createComponent(TemplateHost);
       const templateRef = template.componentInstance.custom();
@@ -798,6 +865,7 @@ describe('CgBusyDirective', () => {
 
     it('announces the message only while busy', async () => {
       await setup(false, { message: 'Saving <b>now</b>' });
+      await advance(fixture, 100);
       expect(status().textContent).toBe('');
       host.busy.set(true);
       await advance(fixture);
@@ -805,6 +873,71 @@ describe('CgBusyDirective', () => {
       host.busy.set(false);
       await advance(fixture);
       expect(status().textContent).toBe('');
+    });
+
+    it('announces the message when created busy, after the live region was rendered empty', async () => {
+      fixture = TestBed.createComponent(Host);
+      host = fixture.componentInstance;
+      host.busy.set(true);
+      fixture.detectChanges();
+      expect(isBusy(fixture)).toBe(true);
+      expect(status().textContent).toBe('');
+      await advance(fixture, 50);
+      expect(status().textContent).toBe('');
+      await advance(fixture, 60);
+      expect(status().textContent).toBe('Please Wait...');
+    });
+
+    it('announces the message as plain text, without copies of its links', async () => {
+      await setup(true, { message: 'Saving, <a href="/cancel">cancel</a> &amp; <img src="x.png" alt="">' });
+      await advance(fixture, 100);
+      expect(status().textContent).toBe('Saving, cancel &');
+      expect(status().children.length).toBe(0);
+    });
+
+    it('separates the lines and paragraphs of the message', async () => {
+      await setup(true, { message: '<p>Saving</p><p>your file<br>please wait</p>' });
+      await advance(fixture, 100);
+      expect(status().textContent).toBe('Saving your file please wait');
+    });
+
+    it.each([
+      ['<i aria-hidden="true">hourglass</i> Saving <span hidden>secret</span>', 'Saving'],
+      ['Saving<hr>please wait', 'Saving please wait'],
+      ['<dl><dt>File</dt><dd>a.txt</dd></dl>', 'File a.txt'],
+      ['<img src="x.png" alt="Loading">', 'Loading']
+    ])('announces %s as "%s"', async (message, text) => {
+      await setup(true, { message });
+      await advance(fixture, 100);
+      expect(status().textContent).toBe(text);
+    });
+
+    it('updates the announced message', async () => {
+      await setup(true);
+      await advance(fixture, 100);
+      host.config.set({ message: 'Almost done' });
+      await advance(fixture);
+      expect(status().textContent).toBe('Almost done');
+    });
+
+    it.each(['Uploading, <a href="/jobs">details</a>', '<details><summary>Uploading</summary>a.txt</details>'])(
+      'leaves the visible message to screen readers when it has focusable content: %s',
+      async message => {
+        await setup(true, { message });
+        await advance(fixture, 100);
+        expect(fixture.nativeElement.querySelector('.cg-busy-default-sign').hasAttribute('aria-hidden')).toBe(false);
+        expect(fixture.nativeElement.querySelector('.cg-busy-default-spinner').getAttribute('aria-hidden')).toBe('true');
+      }
+    );
+
+    it('hides the visible copy of the message of the default template from screen readers', async () => {
+      await setup(true);
+      expect(fixture.nativeElement.querySelector('.cg-busy-default-sign').getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('keeps the live region outside of the aria-busy element', async () => {
+      await setup(true);
+      expect(element().contains(status())).toBe(false);
     });
 
     it('marks the element as aria-busy only while busy', async () => {
@@ -839,6 +972,14 @@ describe('CgBusyDirective', () => {
       const positioned = TestBed.createComponent(PositionedHost);
       await advance(positioned);
       expect(positioned.nativeElement.querySelector('section').style.position).toBe('absolute');
+    });
+
+    it('keeps the position a stylesheet gives the parent', async () => {
+      const styled = TestBed.createComponent(StyledHost);
+      await advance(styled);
+      const parent = styled.nativeElement.querySelector('section') as HTMLElement;
+      expect(getComputedStyle(parent).position).toBe('absolute');
+      expect(parent.style.position).toBe('');
     });
 
     it('positions a parent which became static later', async () => {
@@ -882,10 +1023,68 @@ describe('CgBusyDirective', () => {
     });
   });
 
-  it('leaves no timers behind when destroyed', async () => {
-    await setup(true, { delay: 1000, minDuration: 1000 });
+  it.each([
+    ['delay', { delay: 1000, minDuration: 1000 }],
+    ['minDuration', { minDuration: 1000 }]
+  ])('leaves no timers behind when destroyed during %s', async (_, options) => {
+    await setup(true, options);
+    await advance(fixture, 100);
     fixture.destroy();
+    // Lets the timers of Angular's own scheduling run, those of the directive would take 1000ms.
     await vi.advanceTimersByTimeAsync(20);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  // The tests above run change detection themselves, these rely on Angular scheduling it, as in an application.
+  describe('without manual change detection', () => {
+    beforeEach(() => {
+      vi.useRealTimers();
+    });
+
+    async function create(busy: ReturnType<Host['busy']>, config: CgBusyOptions = {}) {
+      fixture = TestBed.createComponent(Host);
+      host = fixture.componentInstance;
+      host.busy.set(busy);
+      host.config.set(config);
+      await fixture.whenStable();
+    }
+
+    it('follows the subscriptions of an observable', async () => {
+      const source = new Subject<number>();
+      await create(source.asObservable());
+      const request = host.busy() as Observable<number>;
+      request.subscribe();
+      await vi.waitFor(() => expect(isBusy(fixture)).toBe(true));
+      source.complete();
+      await vi.waitFor(() => expect(isBusy(fixture)).toBe(false));
+    });
+
+    it('follows a signal', async () => {
+      const loading = signal(false);
+      await create(loading);
+      expect(isBusy(fixture)).toBe(false);
+      loading.set(true);
+      await vi.waitFor(() => expect(isBusy(fixture)).toBe(true));
+      loading.set(false);
+      await vi.waitFor(() => expect(isBusy(fixture)).toBe(false));
+    });
+
+    it('applies delay and minDuration', async () => {
+      const d = deferred();
+      const start = performance.now();
+      await create(d.promise, { delay: 50, minDuration: 100 });
+      await vi.waitFor(() => expect(isBusy(fixture)).toBe(true));
+      const shown = performance.now();
+      expect(shown - start).toBeGreaterThanOrEqual(45);
+      d.resolve(1);
+      await vi.waitFor(() => expect(isBusy(fixture)).toBe(false));
+      // Shown after the delay of 50ms at the earliest, then kept for minDuration.
+      expect(performance.now() - start).toBeGreaterThanOrEqual(145);
+    });
+
+    it('announces the message', async () => {
+      await create(true);
+      await vi.waitFor(() => expect(fixture.nativeElement.querySelector('[role=status]').textContent).toBe('Please Wait...'));
+    });
   });
 });

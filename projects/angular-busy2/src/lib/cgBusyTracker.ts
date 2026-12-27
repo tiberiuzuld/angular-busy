@@ -1,4 +1,4 @@
-import { effect, inject, Injector, isSignal, Signal, signal, untracked } from '@angular/core';
+import { effect, inject, Injector, isSignal, NgZone, Signal, signal, untracked } from '@angular/core';
 import { Observable, Subscription } from 'rxjs';
 import { listenToSubscriptions } from './observableListener';
 
@@ -31,6 +31,7 @@ export class CgBusyTracker {
   private delayTimer: Timer | null = null;
   private durationTimer: Timer | null = null;
   private injector = inject(Injector);
+  private ngZone = inject(NgZone);
 
   constructor(private options: () => TrackerOptions) {}
 
@@ -150,7 +151,7 @@ export class CgBusyTracker {
     const { delay, minDuration } = untracked(this.options);
     // Waiting while still visible would make it blink.
     if (delay && !untracked(this.active)) {
-      this.delayTimer = setTimeout(() => {
+      this.delayTimer = this.setTimeout(() => {
         this.delayTimer = null;
         this.startMinDuration(minDuration);
         this.updateActive();
@@ -163,11 +164,19 @@ export class CgBusyTracker {
   private startMinDuration(minDuration: number | undefined): void {
     if (minDuration) {
       this.clearDuration();
-      this.durationTimer = setTimeout(() => {
+      this.durationTimer = this.setTimeout(() => {
         this.durationTimer = null;
         this.updateActive();
       }, minDuration);
     }
+  }
+
+  /**
+   * Outside of zone.js: it would keep the application unstable while waiting, and server rendering would wait for it.
+   * Setting a signal schedules change detection with or without zone.js.
+   */
+  private setTimeout(callback: () => void, ms: number): Timer {
+    return this.ngZone.runOutsideAngular(() => setTimeout(callback, ms));
   }
 
   private updateActive(): void {

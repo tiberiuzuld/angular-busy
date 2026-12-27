@@ -62,7 +62,10 @@
           "defaultConfiguration": "development"
         },
         "test": {
-          "builder": "@angular/build:unit-test"
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "polyfills": []
+          }
         },
         "lint": {
           "builder": "@angular-eslint/builder:lint",
@@ -106,7 +109,16 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "tsConfig": "projects/angular-busy2/tsconfig.spec.json"
+            "tsConfig": "projects/angular-busy2/tsconfig.spec.json",
+            "exclude": ["**/*.zone.spec.ts"],
+            "polyfills": []
+          },
+          "configurations": {
+            "zone": {
+              "polyfills": ["zone.js", "zone.js/testing"],
+              "include": ["**/*.zone.spec.ts"],
+              "exclude": []
+            }
           }
         },
         "lint": {
